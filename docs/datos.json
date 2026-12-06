@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-05T23:44-05:00",
+ "actualizado": "2026-12-05T23:52-05:00",
  "avisos": {
   "telegram": "ok"
  },
@@ -23,7 +23,7 @@
    "precio_normal": null,
    "precio_tarjeta": 489.9,
    "metodo": "next_data",
-   "revisado": "2026-12-05T23:44-05:00",
+   "revisado": "2026-12-05T23:51-05:00",
    "minimo": 489.9,
    "diagnostico": {
     "crudos": {
@@ -53,7 +53,7 @@
    "precio_normal": null,
    "precio_tarjeta": 639.9,
    "metodo": "next_data",
-   "revisado": "2026-12-05T23:44-05:00",
+   "revisado": "2026-12-05T23:51-05:00",
    "minimo": 639.9,
    "diagnostico": {
     "crudos": {
@@ -63,6 +63,35 @@
     "coincide_sku": true,
     "candidatos": 2
    }
+  },
+  "https://www.tottus.com.pe/tottus-pe/articulo/113707306/arroz-extra-costeno-bolsa-5-kg/113707307": {
+   "historial": [
+    {
+     "fecha": "2026-12-05",
+     "precio": 23.9
+    }
+   ],
+   "ultimo_aviso": null,
+   "errores_seguidos": 0,
+   "url": "https://www.tottus.com.pe/tottus-pe/articulo/113707306/arroz-extra-costeno-bolsa-5-kg/113707307",
+   "precio_objetivo": 19.0,
+   "nombre": "Arroz costeño",
+   "tienda": "tottus.com.pe",
+   "imagen": "https://media.falabella.com/tottusPE/10472604_1/public",
+   "precio_actual": 23.9,
+   "precio_normal": 24.9,
+   "precio_tarjeta": null,
+   "metodo": "next_data",
+   "revisado": "2026-12-05T23:52-05:00",
+   "diagnostico": {
+    "crudos": {
+     "internetprice": 23.9,
+     "normalprice": 24.9
+    },
+    "coincide_sku": true,
+    "candidatos": 1
+   },
+   "minimo": 23.9
   }
  }
 }

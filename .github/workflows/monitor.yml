@@ -1,0 +1,40 @@
+name: Revisar precios
+
+on:
+  schedule:
+    - cron: "17 13 * * *"   # todos los días 8:17 a.m. hora Lima/Bogotá (13:17 UTC)
+  workflow_dispatch:         # botón "Run workflow" para correrlo cuando quieras
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monitor-precios
+  cancel-in-progress: false
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Revisar precios y avisar
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+        run: python monitor.py
+
+      - name: Guardar historial en el repo
+        run: |
+          git config user.name "monitor-precios"
+          git config user.email "monitor-precios@users.noreply.github.com"
+          git add docs/datos.json
+          git diff --cached --quiet || git commit -m "Precios $(date -u +%Y-%m-%d)"
+          git push

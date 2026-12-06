@@ -1,0 +1,375 @@
+# -*- coding: utf-8 -*-
+"""
+monitor.py  -  Monitor de precios de productos específicos.
+
+Lee productos.json (url + precio_objetivo), consulta el precio actual de cada uno,
+guarda el historial en docs/datos.json (que la web muestra) y avisa SOLO cuando el
+precio queda en o por debajo del objetivo.
+
+Funciona con Falabella / Sodimac / Tottus (datos de Next.js), con tiendas VTEX
+(Plaza Vea, Wong, Metro, Promart, Oechsle…) y con cualquier página que publique
+datos estructurados de producto (JSON-LD).
+
+Sin librerías externas (solo Python estándar). Se usa igual en GitHub Actions o en tu PC.
+
+Avisos (configura uno o varios con variables de entorno / GitHub Secrets):
+  TELEGRAM_TOKEN + TELEGRAM_CHAT_ID     -> mensaje de Telegram (recomendado)
+  NTFY_TOPIC                            -> notificación push con la app ntfy
+  CALLMEBOT_PHONE + CALLMEBOT_APIKEY    -> WhatsApp vía CallMeBot
+
+Uso:
+  python monitor.py                 revisa precios y avisa
+  python monitor.py --probar-aviso  envía un mensaje de prueba por los canales configurados
+"""
+
+import os
+import re
+import sys
+import json
+import time
+import html
+import random
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone, timedelta
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+ARCH_PRODUCTOS = os.path.join(BASE, "productos.json")
+ARCH_DATOS = os.path.join(BASE, "docs", "datos.json")
+ZONA = timezone(timedelta(hours=-5))  # Lima / Bogotá
+MAX_HISTORIAL = 730                   # ~2 años de lecturas diarias por producto
+
+CABECERAS = {
+    "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                   "(KHTML, like Gecko) Chrome/131.0 Safari/537.36"),
+    "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
+    "Accept-Language": "es-PE,es;q=0.9",
+}
+
+
+# ============================================================ utilidades
+def ahora():
+    return datetime.now(ZONA)
+
+
+def a_numero(valor):
+    """'1,299.90' / 'S/ 489.90' / 489.9 / ['489.90'] -> 489.9"""
+    if isinstance(valor, list):
+        valor = valor[0] if valor else None
+    if valor is None:
+        return None
+    if isinstance(valor, (int, float)):
+        return float(valor) if valor > 0 else None
+    txt = re.sub(r"[^\d.,]", "", str(valor))
+    if not txt:
+        return None
+    if "," in txt and "." in txt:
+        if txt.rfind(",") > txt.rfind("."):            # 1.299,90
+            txt = txt.replace(".", "").replace(",", ".")
+        else:                                          # 1,299.90
+            txt = txt.replace(",", "")
+    elif "," in txt:
+        partes = txt.split(",")
+        txt = txt.replace(",", "") if len(partes[-1]) == 3 else txt.replace(",", ".")
+    try:
+        n = float(txt)
+        return n if n > 0 else None
+    except ValueError:
+        return None
+
+
+def descargar(url, intentos=3):
+    ultimo = None
+    for i in range(intentos):
+        try:
+            req = urllib.request.Request(url, headers=CABECERAS)
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.read().decode(r.headers.get_content_charset() or "utf-8", "replace")
+        except Exception as e:
+            ultimo = e
+            time.sleep(3 + i * 4)
+    raise RuntimeError(f"No se pudo abrir la página ({ultimo})")
+
+
+def recorrer(obj):
+    """Recorre recursivamente dicts/listas."""
+    if isinstance(obj, dict):
+        yield obj
+        for v in obj.values():
+            yield from recorrer(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from recorrer(v)
+
+
+# ============================================================ extractores
+def extraer_next_data(pagina, url):
+    """Falabella / Sodimac / Tottus: JSON dentro de <script id="__NEXT_DATA__">."""
+    m = re.search(r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>', pagina, re.S)
+    if not m:
+        return None
+    datos = json.loads(m.group(1))
+    sku = re.findall(r"/(\d{5,})", urllib.parse.urlparse(url).path)
+    sku = sku[-1] if sku else None
+
+    candidatos = []  # (prioridad, dict_con_prices)
+    nombre = imagen = None
+    for d in recorrer(datos):
+        if nombre is None and isinstance(d.get("name"), str) and ("variants" in d or "brandName" in d):
+            nombre = d["name"]
+        if isinstance(d.get("prices"), list) and d["prices"]:
+            prioridad = 0 if (sku and str(d.get("id")) == sku) else 1
+            candidatos.append((prioridad, d))
+            if imagen is None:
+                medias = d.get("medias") or []
+                if medias and isinstance(medias[0], dict):
+                    imagen = medias[0].get("url")
+    if not candidatos:
+        return None
+    candidatos.sort(key=lambda x: x[0])
+    precios = {}
+    for p in candidatos[0][1]["prices"]:
+        if not isinstance(p, dict):
+            continue
+        tipo = str(p.get("type") or p.get("label") or "").lower()
+        n = a_numero(p.get("price"))
+        if n:
+            precios[tipo] = n
+    if not precios:
+        return None
+    cmr = next((v for k, v in precios.items() if "cmr" in k), None)
+    normal = next((v for k, v in precios.items() if "normal" in k), None)
+    otros = [v for k, v in precios.items() if "cmr" not in k and "normal" not in k]
+    actual = min(otros) if otros else (normal or cmr)
+    if normal and actual and normal <= actual:
+        normal = None
+    return {"precio": actual, "precio_normal": normal, "precio_tarjeta": cmr,
+            "nombre": nombre, "imagen": imagen}
+
+
+def extraer_vtex(pagina, url):
+    """Tiendas VTEX: consulta la API pública de catálogo con el slug de la URL."""
+    if "/p" not in urllib.parse.urlparse(url).path:
+        return None
+    p = urllib.parse.urlparse(url)
+    slug = p.path.rstrip("/")
+    if not slug.endswith("/p"):
+        return None
+    slug = slug[:-2].strip("/").split("/")[-1]
+    api = f"{p.scheme}://{p.netloc}/api/catalog_system/pub/products/search/{slug}/p"
+    try:
+        datos = json.loads(descargar(api, intentos=1))
+    except Exception:
+        return None
+    if not datos:
+        return None
+    prod = datos[0]
+    item = (prod.get("items") or [{}])[0]
+    oferta = ((item.get("sellers") or [{}])[0]).get("commertialOffer", {})
+    actual = a_numero(oferta.get("Price"))
+    normal = a_numero(oferta.get("ListPrice"))
+    if not actual:
+        return None
+    imgs = item.get("images") or [{}]
+    return {"precio": actual, "precio_normal": normal if normal and normal > actual else None,
+            "precio_tarjeta": None, "nombre": prod.get("productName"),
+            "imagen": imgs[0].get("imageUrl")}
+
+
+def extraer_jsonld(pagina, url):
+    """Cualquier tienda con datos estructurados schema.org/Product."""
+    for bloque in re.findall(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', pagina, re.S):
+        try:
+            datos = json.loads(bloque.strip())
+        except Exception:
+            continue
+        for d in recorrer(datos):
+            tipo = d.get("@type")
+            if tipo == "Product" or (isinstance(tipo, list) and "Product" in tipo):
+                ofertas = d.get("offers") or {}
+                if isinstance(ofertas, list):
+                    ofertas = ofertas[0] if ofertas else {}
+                actual = a_numero(ofertas.get("price") or ofertas.get("lowPrice"))
+                if actual:
+                    img = d.get("image")
+                    if isinstance(img, list):
+                        img = img[0] if img else None
+                    if isinstance(img, dict):
+                        img = img.get("url")
+                    return {"precio": actual, "precio_normal": None, "precio_tarjeta": None,
+                            "nombre": d.get("name"), "imagen": img}
+    return None
+
+
+def extraer_meta(pagina, url):
+    """Último recurso: etiquetas meta product:price:amount."""
+    def meta(prop):
+        m = re.search(rf'<meta[^>]+(?:property|name)="{re.escape(prop)}"[^>]+content="([^"]*)"', pagina)
+        if not m:
+            m = re.search(rf'<meta[^>]+content="([^"]*)"[^>]+(?:property|name)="{re.escape(prop)}"', pagina)
+        return html.unescape(m.group(1)) if m else None
+    actual = a_numero(meta("product:price:amount") or meta("og:price:amount"))
+    if not actual:
+        return None
+    return {"precio": actual, "precio_normal": None, "precio_tarjeta": None,
+            "nombre": meta("og:title"), "imagen": meta("og:image")}
+
+
+def consultar(url):
+    pagina = descargar(url)
+    for extractor in (extraer_next_data, extraer_vtex, extraer_jsonld, extraer_meta):
+        try:
+            r = extractor(pagina, url)
+        except Exception:
+            r = None
+        if r and r.get("precio"):
+            r["metodo"] = extractor.__name__.replace("extraer_", "")
+            return r
+    if re.search(r"(captcha|access denied|forbidden|pardon our interruption)", pagina, re.I):
+        raise RuntimeError("La tienda bloqueó la consulta (anti-bots)")
+    raise RuntimeError("No se encontró el precio en la página (¿agotado o cambió la web?)")
+
+
+# ============================================================ avisos
+def _post(url, datos=None, cabeceras=None):
+    cuerpo = urllib.parse.urlencode(datos).encode() if isinstance(datos, dict) else datos
+    req = urllib.request.Request(url, data=cuerpo, headers=cabeceras or {})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return r.status
+
+
+def avisar(titulo, texto, enlace=None):
+    enviados = []
+    tg_token, tg_chat = os.getenv("TELEGRAM_TOKEN"), os.getenv("TELEGRAM_CHAT_ID")
+    if tg_token and tg_chat:
+        try:
+            msg = f"*{titulo}*\n{texto}" + (f"\n{enlace}" if enlace else "")
+            _post(f"https://api.telegram.org/bot{tg_token}/sendMessage",
+                  {"chat_id": tg_chat, "text": msg, "parse_mode": "Markdown",
+                   "disable_web_page_preview": "false"})
+            enviados.append("Telegram")
+        except Exception as e:
+            print(f"  ! Telegram falló: {e}")
+
+    topic = os.getenv("NTFY_TOPIC")
+    if topic:
+        try:
+            cab = {"Title": titulo.encode("utf-8").decode("latin-1", "ignore"),
+                   "Tags": "moneybag", "Priority": "high"}
+            if enlace:
+                cab["Click"] = enlace
+            _post(f"https://ntfy.sh/{topic}", texto.encode("utf-8"), cab)
+            enviados.append("ntfy")
+        except Exception as e:
+            print(f"  ! ntfy falló: {e}")
+
+    tel, key = os.getenv("CALLMEBOT_PHONE"), os.getenv("CALLMEBOT_APIKEY")
+    if tel and key:
+        try:
+            msg = f"{titulo}\n{texto}" + (f"\n{enlace}" if enlace else "")
+            q = urllib.parse.urlencode({"phone": tel, "text": msg, "apikey": key})
+            urllib.request.urlopen(f"https://api.callmebot.com/whatsapp.php?{q}", timeout=30).read()
+            enviados.append("WhatsApp")
+        except Exception as e:
+            print(f"  ! WhatsApp falló: {e}")
+
+    if not enviados:
+        print("  (no hay canales de aviso configurados; el aviso solo queda en el log)")
+    return enviados
+
+
+# ============================================================ principal
+def cargar_json(ruta, defecto):
+    try:
+        with open(ruta, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return defecto
+
+
+def main():
+    if "--probar-aviso" in sys.argv:
+        canales = avisar("✅ Prueba del monitor de precios",
+                         "Si ves esto, los avisos funcionan.")
+        print("Enviado por:", ", ".join(canales) or "ninguno")
+        return
+
+    productos = cargar_json(ARCH_PRODUCTOS, [])
+    datos = cargar_json(ARCH_DATOS, {"productos": {}})
+    previos = datos.get("productos", {})
+    nuevos = {}
+    hoy = ahora().strftime("%Y-%m-%d")
+
+    for i, p in enumerate(productos):
+        url = (p.get("url") or "").split("?")[0].strip()
+        if not url:
+            continue
+        objetivo = a_numero(p.get("precio_objetivo"))
+        reg = previos.get(url, {"historial": [], "ultimo_aviso": None, "errores_seguidos": 0})
+        reg.update({"url": url, "precio_objetivo": objetivo})
+        if p.get("nombre"):
+            reg["nombre"] = p["nombre"]
+        reg["tienda"] = urllib.parse.urlparse(url).netloc.replace("www.", "")
+
+        if i:
+            time.sleep(random.uniform(4, 9))   # pausa amable entre productos
+        print(f"- {reg.get('nombre') or url}")
+        try:
+            r = consultar(url)
+        except Exception as e:
+            reg["errores_seguidos"] = reg.get("errores_seguidos", 0) + 1
+            reg["error"] = str(e)
+            print(f"  ✖ {e}")
+            if reg["errores_seguidos"] == 3:
+                avisar("⚠ Monitor: producto sin leer 3 días",
+                       f"{reg.get('nombre') or url}\n{e}", url)
+            nuevos[url] = reg
+            continue
+
+        reg["errores_seguidos"] = 0
+        reg.pop("error", None)
+        reg.setdefault("nombre", r.get("nombre"))
+        if not reg.get("nombre"):
+            reg["nombre"] = r.get("nombre") or url
+        if r.get("imagen"):
+            reg["imagen"] = r["imagen"]
+        precio = round(r["precio"], 2)
+        reg.update({"precio_actual": precio, "precio_normal": r.get("precio_normal"),
+                    "precio_tarjeta": r.get("precio_tarjeta"), "metodo": r["metodo"],
+                    "revisado": ahora().isoformat(timespec="minutes")})
+
+        hist = reg["historial"]
+        punto = {"fecha": hoy, "precio": precio}
+        if hist and hist[-1]["fecha"] == hoy:
+            hist[-1] = punto
+        else:
+            hist.append(punto)
+        reg["historial"] = hist[-MAX_HISTORIAL:]
+        reg["minimo"] = min(h["precio"] for h in reg["historial"])
+        tarjeta = f" (con tarjeta S/ {r['precio_tarjeta']:,.2f})" if r.get("precio_tarjeta") else ""
+        print(f"  S/ {precio:,.2f}{tarjeta}  objetivo: {objetivo or '-'}  [{r['metodo']}]")
+
+        # --- lógica de aviso: solo al bajar del objetivo (y otra vez si sigue bajando)
+        if objetivo:
+            if precio <= objetivo:
+                previo = reg.get("ultimo_aviso")
+                if previo is None or precio < previo:
+                    avisar("🔔 ¡Bajó de precio!",
+                           f"{reg['nombre']}\nAhora: S/ {precio:,.2f}{tarjeta}\n"
+                           f"Tu objetivo: S/ {objetivo:,.2f}\n"
+                           f"Mínimo registrado: S/ {reg['minimo']:,.2f}", url)
+                    reg["ultimo_aviso"] = precio
+            else:
+                reg["ultimo_aviso"] = None    # si vuelve a bajar, avisará de nuevo
+
+        nuevos[url] = reg
+
+    datos = {"actualizado": ahora().isoformat(timespec="minutes"), "productos": nuevos}
+    os.makedirs(os.path.dirname(ARCH_DATOS), exist_ok=True)
+    with open(ARCH_DATOS, "w", encoding="utf-8") as fh:
+        json.dump(datos, fh, ensure_ascii=False, indent=1)
+    print(f"Listo: {len(nuevos)} productos revisados.")
+
+
+if __name__ == "__main__":
+    main()

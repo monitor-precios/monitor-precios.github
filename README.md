@@ -20,7 +20,7 @@ cualquier tienda que publique datos de producto estándar.
 
 ## 2. Activar la web
 
-**Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / carpeta `/docs` → Save.**
+**Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / carpeta `/docs` (si eliges `/ (root)` también funciona: redirige a la web) → Save.**
 En un par de minutos estará en `https://TU-USUARIO.github.io/monitor-precios/`.
 
 ## 3. Configurar el aviso (elige uno o varios)
@@ -48,15 +48,13 @@ Para probar solo los avisos en tu PC: `python monitor.py --probar-aviso` (con la
 
 ## Agregar o quitar productos
 
-Edita `productos.json` directamente en GitHub (ícono del lápiz):
+**Desde la web:** usa el formulario "Agregar producto" (enlace, nombre opcional y precio objetivo)
+o los botones "Cambiar objetivo" / "Quitar" de cada tarjeta. Se abre GitHub con una solicitud ya
+llena: pulsa **Create** y en 1–2 minutos el workflow "Gestionar productos" actualiza la lista,
+revisa el precio de inmediato y cierra la solicitud con un comentario. Solo se aceptan solicitudes
+del dueño o miembros del repositorio.
 
-```json
-{
-  "nombre": "Nombre corto (opcional)",
-  "url": "https://www.falabella.com.pe/falabella-pe/product/.../...",
-  "precio_objetivo": 379
-}
-```
+**A mano:** también puedes editar `productos.json` en GitHub (ícono del lápiz).
 
 ## Cómo avisa
 

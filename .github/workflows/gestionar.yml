@@ -1,0 +1,64 @@
+name: Gestionar productos
+
+# Se activa cuando creas una solicitud desde la web (botón Agregar / Quitar / Cambiar objetivo).
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: monitor-precios
+  cancel-in-progress: false
+
+jobs:
+  gestionar:
+    # Solo procesa solicitudes del dueño o miembros (el repo es público)
+    if: >-
+      startsWith(github.event.issue.title, '[monitor]') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Aplicar cambio en productos.json
+        id: cambio
+        env:
+          CUERPO: ${{ github.event.issue.body }}
+        run: python gestionar.py
+
+      - name: Revisar precios ahora
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+        run: python monitor.py
+
+      - name: Guardar cambios
+        run: |
+          git config user.name "monitor-precios"
+          git config user.email "monitor-precios@users.noreply.github.com"
+          git add productos.json docs/datos.json
+          git diff --cached --quiet || git commit -m "Productos: ${{ github.event.issue.title }}"
+          git pull --rebase
+          git push
+
+      - name: Responder y cerrar la solicitud
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NUM: ${{ github.event.issue.number }}
+        run: |
+          if [ -f resultado.txt ]; then MSG="$(cat resultado.txt)"; else MSG="❌ Algo falló, revisa la pestaña Actions."; fi
+          gh issue comment "$NUM" --repo "$GITHUB_REPOSITORY" --body "$MSG
+
+          La web se actualiza en 1-2 minutos."
+          gh issue close "$NUM" --repo "$GITHUB_REPOSITORY"

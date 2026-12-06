@@ -38,6 +38,19 @@
   canvas { max-height:150px; }
   .vacio { text-align:center; color:var(--sub); padding:40px; grid-column:1/-1; }
   footer { text-align:center; color:var(--sub); font-size:.8rem; padding-bottom:30px; }
+  .agregar { max-width:1100px; margin:14px auto 4px; padding:16px 20px; }
+  .agregar h2 { font-size:1.05rem; margin:0 0 10px; }
+  .agregar form { display:flex; gap:10px; flex-wrap:wrap; }
+  .agregar #f-url { flex:3; min-width:260px; }
+  .agregar #f-nombre { flex:2; min-width:180px; }
+  .agregar #f-precio { flex:1; min-width:170px; }
+  .ayuda { color:var(--sub); font-size:.82rem; margin:8px 0 0; }
+  button { padding:10px 18px; border:0; border-radius:10px; background:var(--acento); color:#fff; font-weight:600; font-size:.95rem; cursor:pointer; }
+  button:hover { filter:brightness(1.1); }
+  .acciones { display:flex; gap:8px; }
+  .acciones button { padding:6px 12px; font-size:.8rem; background:transparent; color:var(--sub); border:1px solid var(--borde); }
+  .acciones button:hover { color:var(--txt); }
+  .acciones button.quitar:hover { color:var(--mal); border-color:var(--mal); }
 </style>
 </head>
 <body>
@@ -45,16 +58,66 @@
   <h1>🏷️ Mi monitor de precios</h1>
   <div class="sub" id="actualizado">Cargando…</div>
 </header>
+<section class="agregar">
+  <h2>➕ Agregar producto</h2>
+  <form id="form">
+    <input id="f-url" type="url" required placeholder="Pega el enlace del producto (https://…)">
+    <input id="f-nombre" maxlength="120" placeholder="Nombre corto (opcional)">
+    <input id="f-precio" type="number" min="0.01" step="0.01" required placeholder="Avísame si baja de S/">
+    <button type="submit">Agregar</button>
+  </form>
+  <p class="ayuda">Se abrirá GitHub con los datos listos: pulsa <b>“Create”</b> (o “Submit new issue”). En 1–2 minutos el producto aparece aquí con su precio actual.</p>
+</section>
 <div class="barra">
   <input id="buscar" placeholder="Buscar producto…">
 </div>
 <div class="grid" id="grid"></div>
-<footer>Se revisa una vez al día. Para agregar o quitar productos, edita <code>productos.json</code> en el repositorio.</footer>
+<footer>Se revisa una vez al día (8:17 a.m.). Los botones abren GitHub: necesitas haber iniciado sesión con tu cuenta.</footer>
 
 <script>
 const fmt = n => n == null ? "—" : "S/ " + Number(n).toLocaleString("es-PE",{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let productos = [];
+let productos = [], visibles = [];
+
+// Repositorio donde se guardan los productos (se deduce de la dirección de la web)
+const REPO = (() => {
+  const dueño = location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] : "monitor-precios";
+  const parte = location.pathname.split("/").filter(Boolean)[0];
+  const repo = parte && parte !== "docs" && !parte.endsWith(".html") ? parte : dueño + ".github.io";
+  return dueño + "/" + repo;
+})();
+
+function solicitar(titulo, datos) {
+  const cuerpo = "No edites este bloque, solo pulsa **Create**.\n\n```json\n" + JSON.stringify(datos, null, 2) + "\n```";
+  const url = `https://github.com/${REPO}/issues/new?title=${encodeURIComponent("[monitor] " + titulo)}&body=${encodeURIComponent(cuerpo)}`;
+  window.open(url, "_blank", "noopener");
+}
+
+document.getElementById("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const url = document.getElementById("f-url").value.trim();
+  const nombre = document.getElementById("f-nombre").value.trim();
+  const precio = parseFloat(document.getElementById("f-precio").value);
+  if (!/^https?:\/\/[^ ]+\.[^ ]+/.test(url)) { alert("Pega un enlace válido (https://…)"); return; }
+  if (!(precio > 0)) { alert("Pon un precio objetivo mayor a 0"); return; }
+  solicitar("Agregar " + (nombre || url).slice(0, 60), { accion: "agregar", url, nombre, precio_objetivo: precio });
+  e.target.reset();
+});
+
+function cambiarObjetivo(i) {
+  const p = visibles[i];
+  const v = prompt(`Nuevo precio objetivo para:\n${p.nombre}`, p.precio_objetivo ?? "");
+  if (v === null) return;
+  const n = parseFloat(String(v).replace(",", "."));
+  if (!(n > 0)) { alert("Precio no válido"); return; }
+  solicitar("Objetivo " + (p.nombre || "").slice(0, 60), { accion: "objetivo", url: p.url, precio_objetivo: n });
+}
+
+function quitar(i) {
+  const p = visibles[i];
+  if (!confirm(`¿Quitar del monitor?\n${p.nombre}`)) return;
+  solicitar("Quitar " + (p.nombre || "").slice(0, 60), { accion: "quitar", url: p.url });
+}
 
 function estado(p) {
   if (p.error) return `<span class="estado error">⚠ ${esc(p.error)}</span>`;
@@ -68,7 +131,7 @@ function estado(p) {
 function pintar() {
   const q = document.getElementById("buscar").value.toLowerCase();
   const grid = document.getElementById("grid");
-  const lista = productos.filter(p => (p.nombre || "").toLowerCase().includes(q));
+  const lista = visibles = productos.filter(p => (p.nombre || "").toLowerCase().includes(q));
   if (!lista.length) { grid.innerHTML = `<div class="vacio">No hay productos todavía.</div>`; return; }
   grid.innerHTML = lista.map((p, i) => `
     <div class="card">
@@ -91,6 +154,10 @@ function pintar() {
       </div>
       ${estado(p)}
       <canvas id="g${i}"></canvas>
+      <div class="acciones">
+        <button onclick="cambiarObjetivo(${i})">✏️ Cambiar objetivo</button>
+        <button class="quitar" onclick="quitar(${i})">🗑️ Quitar</button>
+      </div>
     </div>`).join("");
   lista.forEach((p, i) => {
     const h = p.historial || [];

@@ -56,9 +56,18 @@ del dueño o miembros del repositorio.
 
 **A mano:** también puedes editar `productos.json` en GitHub (ícono del lápiz).
 
+## Bot de Telegram
+
+Escríbele a tu bot:
+- `/productos` → todos tus productos con foto, precio internet, precio con tarjeta, meta y enlace
+- `/alcanzados` → solo los que ya llegaron a tu meta
+- `/ayuda` → comandos
+
+El workflow "Bot de Telegram" revisa los mensajes cada 5 minutos (GitHub a veces demora unos minutos más).
+
 ## Cómo avisa
 
-- Avisa cuando el precio queda **en o por debajo** del objetivo.
+- Avisa cuando el precio **internet o el precio con tarjeta** queda en o por debajo de tu meta. El aviso llega con la misma ficha que `/productos` (foto, precios, meta y enlace).
 - Si al día siguiente sigue igual, **no repite**; si baja más, vuelve a avisar.
 - Si sube por encima del objetivo y luego vuelve a bajar, avisa otra vez.
 - Si un producto no se puede leer 3 días seguidos (agotado, la web cambió, bloqueo), te avisa una vez.

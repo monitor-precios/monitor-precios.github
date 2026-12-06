@@ -284,15 +284,73 @@ def chat_telegram():
     return None
 
 
-def avisar(titulo, texto, enlace=None):
+def mejor_precio(reg):
+    """El menor entre precio internet y precio con tarjeta."""
+    vals = [v for v in (reg.get("precio_actual"), reg.get("precio_tarjeta")) if v]
+    return min(vals) if vals else None
+
+
+def soles(n):
+    return "—" if n is None else f"S/ {n:,.2f}"
+
+
+def ficha_html(reg, encabezado=None):
+    """Texto de un producto para Telegram (lo usan /productos y los avisos)."""
+    e = html.escape
+    lineas = []
+    if encabezado:
+        lineas += [f"<b>{e(encabezado)}</b>", ""]
+    lineas.append(f"🛒 <b>{e(reg.get('nombre') or reg.get('url', ''))}</b>")
+    if reg.get("error") and reg.get("precio_actual") is None:
+        lineas.append(f"⚠️ {e(reg['error'])}")
+    else:
+        lineas.append(f"💰 Precio internet: <b>{soles(reg.get('precio_actual'))}</b>")
+        if reg.get("precio_tarjeta"):
+            lineas.append(f"💳 Con tarjeta: <b>{soles(reg.get('precio_tarjeta'))}</b>")
+        if reg.get("precio_normal"):
+            lineas.append(f"🏷️ Precio normal: {soles(reg.get('precio_normal'))}")
+    meta, mejor = reg.get("precio_objetivo"), mejor_precio(reg)
+    if meta:
+        if mejor is not None and mejor <= meta:
+            lineas.append(f"🎯 Meta: {soles(meta)}  ✅ <b>¡alcanzada!</b>")
+        elif mejor is not None:
+            lineas.append(f"🎯 Meta: {soles(meta)}  (faltan {soles(mejor - meta)})")
+        else:
+            lineas.append(f"🎯 Meta: {soles(meta)}")
+    if reg.get("minimo"):
+        lineas.append(f"📉 Mínimo registrado: {soles(reg['minimo'])}")
+    lineas.append(f"🏬 {e(reg.get('tienda', ''))}")
+    lineas.append(f'🔗 <a href="{e(reg.get("url", ""), quote=True)}">Ver producto</a>')
+    return "\n".join(lineas)
+
+
+def enviar_ficha(token, chat, reg, encabezado=None):
+    """Envía la ficha con foto si hay imagen; si falla la foto, como texto."""
+    texto = ficha_html(reg, encabezado)
+    base = f"https://api.telegram.org/bot{token}"
+    if reg.get("imagen"):
+        try:
+            _post(f"{base}/sendPhoto", {"chat_id": chat, "photo": reg["imagen"],
+                                        "caption": texto[:1024], "parse_mode": "HTML"})
+            return
+        except Exception as ex:
+            print(f"  ! foto no enviada ({ex}), envío texto")
+    _post(f"{base}/sendMessage", {"chat_id": chat, "text": texto, "parse_mode": "HTML",
+                                  "disable_web_page_preview": "true"})
+
+
+def avisar(titulo, texto, enlace=None, reg=None):
     enviados = []
     tg_token, tg_chat = os.getenv("TELEGRAM_TOKEN"), chat_telegram()
     if tg_token and tg_chat:
         try:
-            msg = f"*{titulo}*\n{texto}" + (f"\n{enlace}" if enlace else "")
-            _post(f"https://api.telegram.org/bot{tg_token}/sendMessage",
-                  {"chat_id": tg_chat, "text": msg, "parse_mode": "Markdown",
-                   "disable_web_page_preview": "false"})
+            if reg:
+                enviar_ficha(tg_token, tg_chat, reg, titulo)
+            else:
+                msg = f"<b>{html.escape(titulo)}</b>\n{html.escape(texto)}" + (
+                    f"\n{html.escape(enlace)}" if enlace else "")
+                _post(f"https://api.telegram.org/bot{tg_token}/sendMessage",
+                      {"chat_id": tg_chat, "text": msg, "parse_mode": "HTML"})
             enviados.append("Telegram")
         except Exception as e:
             print(f"  ! Telegram falló: {e}")
@@ -304,6 +362,8 @@ def avisar(titulo, texto, enlace=None):
                    "Tags": "moneybag", "Priority": "high"}
             if enlace:
                 cab["Click"] = enlace
+            if reg and reg.get("imagen"):
+                cab["Attach"] = reg["imagen"]
             _post(f"https://ntfy.sh/{topic}", texto.encode("utf-8"), cab)
             enviados.append("ntfy")
         except Exception as e:
@@ -369,8 +429,8 @@ def main():
             reg["error"] = str(e)
             print(f"  ✖ {e}")
             if reg["errores_seguidos"] == 3:
-                avisar("⚠ Monitor: producto sin leer 3 días",
-                       f"{reg.get('nombre') or url}\n{e}", url)
+                avisar("⚠️ Producto sin leer 3 días",
+                       f"{reg.get('nombre') or url}\n{e}", url, reg)
             nuevos[url] = reg
             continue
 
@@ -387,27 +447,30 @@ def main():
                     "revisado": ahora().isoformat(timespec="minutes"),
                     "diagnostico": {k: r[k] for k in ("crudos", "coincide_sku", "candidatos") if k in r}})
 
+        tarjeta_p = round(r["precio_tarjeta"], 2) if r.get("precio_tarjeta") else None
+        reg["precio_tarjeta"] = tarjeta_p
         hist = reg["historial"]
         punto = {"fecha": hoy, "precio": precio}
+        if tarjeta_p:
+            punto["tarjeta"] = tarjeta_p
         if hist and hist[-1]["fecha"] == hoy:
             hist[-1] = punto
         else:
             hist.append(punto)
         reg["historial"] = hist[-MAX_HISTORIAL:]
-        reg["minimo"] = min(h["precio"] for h in reg["historial"])
-        tarjeta = f" (con tarjeta S/ {r['precio_tarjeta']:,.2f})" if r.get("precio_tarjeta") else ""
-        print(f"  S/ {precio:,.2f}{tarjeta}  objetivo: {objetivo or '-'}  [{r['metodo']}]")
+        reg["minimo"] = min(min(h["precio"], h.get("tarjeta") or h["precio"]) for h in reg["historial"])
+        mejor = mejor_precio(reg)
+        print(f"  internet {soles(precio)}  tarjeta {soles(tarjeta_p)}  meta: {soles(objetivo)}  [{r['metodo']}]")
 
-        # --- lógica de aviso: solo al bajar del objetivo (y otra vez si sigue bajando)
+        # --- aviso: si internet O tarjeta llega a la meta (y otra vez si sigue bajando)
         if objetivo:
-            if precio <= objetivo:
+            if mejor <= objetivo:
                 previo = reg.get("ultimo_aviso")
-                if previo is None or precio < previo:
-                    avisar("🔔 ¡Bajó de precio!",
-                           f"{reg['nombre']}\nAhora: S/ {precio:,.2f}{tarjeta}\n"
-                           f"Tu objetivo: S/ {objetivo:,.2f}\n"
-                           f"Mínimo registrado: S/ {reg['minimo']:,.2f}", url)
-                    reg["ultimo_aviso"] = precio
+                if previo is None or mejor < previo:
+                    avisar("🔔 ¡Llegó a tu meta de precio!",
+                           f"{reg['nombre']}\nInternet: {soles(precio)}  |  Tarjeta: {soles(tarjeta_p)}\n"
+                           f"Meta: {soles(objetivo)}", url, reg)
+                    reg["ultimo_aviso"] = mejor
             else:
                 reg["ultimo_aviso"] = None    # si vuelve a bajar, avisará de nuevo
 

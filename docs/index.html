@@ -63,7 +63,7 @@
   <form id="form">
     <input id="f-url" type="url" required placeholder="Pega el enlace del producto (https://…)">
     <input id="f-nombre" maxlength="120" placeholder="Nombre corto (opcional)">
-    <input id="f-precio" type="number" min="0.01" step="0.01" required placeholder="Avísame si baja de S/">
+    <input id="f-precio" type="number" min="0.01" step="0.01" required placeholder="Meta: avísame si llega a S/">
     <button type="submit">Agregar</button>
   </form>
   <p class="ayuda">Se abrirá GitHub con los datos listos: pulsa <b>“Create”</b> (o “Submit new issue”). En 1–2 minutos el producto aparece aquí con su precio actual.</p>
@@ -119,12 +119,14 @@ function quitar(i) {
   solicitar("Quitar " + (p.nombre || "").slice(0, 60), { accion: "quitar", url: p.url });
 }
 
+const mejor = p => { const v = [p.precio_actual, p.precio_tarjeta].filter(x => x); return v.length ? Math.min(...v) : null; };
 function estado(p) {
   if (p.error) return `<span class="estado error">⚠ ${esc(p.error)}</span>`;
-  if (p.precio_objetivo && p.precio_actual != null && p.precio_actual <= p.precio_objetivo)
-    return `<span class="estado ok">✔ En o bajo tu objetivo</span>`;
-  if (p.precio_objetivo && p.precio_actual != null)
-    return `<span class="estado espera">Falta ${fmt(p.precio_actual - p.precio_objetivo)} para tu objetivo</span>`;
+  const b = mejor(p);
+  if (p.precio_objetivo && b != null && b <= p.precio_objetivo)
+    return `<span class="estado ok">✔ ¡Llegó a tu meta!</span>`;
+  if (p.precio_objetivo && b != null)
+    return `<span class="estado espera">Faltan ${fmt(b - p.precio_objetivo)} para tu meta</span>`;
   return `<span class="estado espera">Sin objetivo</span>`;
 }
 
@@ -145,10 +147,10 @@ function pintar() {
       <div class="precios">
         <span class="actual">${fmt(p.precio_actual)}</span>
         ${p.precio_normal ? `<span class="tachado">${fmt(p.precio_normal)}</span>` : ""}
-        ${p.precio_tarjeta ? `<span class="tarjeta">Tarjeta: ${fmt(p.precio_tarjeta)}</span>` : ""}
+        ${p.precio_tarjeta ? `<span class="tarjeta">💳 Con tarjeta: <b>${fmt(p.precio_tarjeta)}</b></span>` : ""}
       </div>
       <div class="datos">
-        <div>Objetivo<b>${fmt(p.precio_objetivo)}</b></div>
+        <div>Meta<b>${fmt(p.precio_objetivo)}</b></div>
         <div>Mínimo<b>${fmt(p.minimo)}</b></div>
         <div>Lecturas<b>${(p.historial || []).length}</b></div>
       </div>
@@ -168,13 +170,16 @@ function pintar() {
       data: {
         labels: h.map(x => x.fecha),
         datasets: [
-          { label: "Precio", data: h.map(x => x.precio), borderColor: estilo.getPropertyValue("--acento"),
+          { label: "Internet", data: h.map(x => x.precio), borderColor: estilo.getPropertyValue("--acento"),
             backgroundColor: "transparent", tension: .25, pointRadius: h.length > 40 ? 0 : 3 },
-          ...(p.precio_objetivo ? [{ label: "Objetivo", data: h.map(() => p.precio_objetivo),
+          ...(h.some(x => x.tarjeta) ? [{ label: "Con tarjeta", data: h.map(x => x.tarjeta ?? null),
+            borderColor: "#9333ea", backgroundColor: "transparent", tension: .25, spanGaps: true,
+            pointRadius: h.length > 40 ? 0 : 3 }] : []),
+          ...(p.precio_objetivo ? [{ label: "Meta", data: h.map(() => p.precio_objetivo),
             borderColor: estilo.getPropertyValue("--ok"), borderDash: [5,4], pointRadius: 0 }] : [])
         ]
       },
-      options: { plugins: { legend: { display: false },
+      options: { plugins: { legend: { display: true, labels: { boxWidth: 10, font: { size: 10 }, color: estilo.getPropertyValue("--sub") } },
                  tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmt(c.parsed.y)}` } } },
                  scales: { x: { ticks: { maxTicksLimit: 6, color: estilo.getPropertyValue("--sub") } },
                            y: { ticks: { color: estilo.getPropertyValue("--sub"), callback: v => "S/ " + v } } } }

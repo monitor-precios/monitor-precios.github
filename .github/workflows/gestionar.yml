@@ -3,7 +3,7 @@ name: Gestionar productos
 # Se activa cuando creas una solicitud desde la web (botón Agregar / Quitar / Cambiar objetivo).
 on:
   issues:
-    types: [opened]
+    types: [opened, reopened]
 
 permissions:
   contents: write
@@ -18,7 +18,8 @@ jobs:
     # Solo procesa solicitudes del dueño o miembros (el repo es público)
     if: >-
       startsWith(github.event.issue.title, '[monitor]') &&
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
+      (github.event.issue.user.login == 'solucionesdiariasperu' ||
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -47,6 +48,7 @@ jobs:
           git config user.name "monitor-precios"
           git config user.email "monitor-precios@users.noreply.github.com"
           git add productos.json docs/datos.json
+          git add telegram_chat.json 2>/dev/null || true
           git diff --cached --quiet || git commit -m "Productos: ${{ github.event.issue.title }}"
           git pull --rebase
           git push

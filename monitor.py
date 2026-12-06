@@ -238,9 +238,44 @@ def _post(url, datos=None, cabeceras=None):
         return r.status
 
 
+ARCH_CHAT = os.path.join(BASE, "telegram_chat.json")
+
+
+def chat_telegram():
+    """Devuelve el chat de Telegram: Secret TELEGRAM_CHAT_ID, el guardado, o lo detecta
+    automáticamente con el último mensaje que le escribiste al bot (y lo guarda)."""
+    if os.getenv("TELEGRAM_CHAT_ID"):
+        return os.getenv("TELEGRAM_CHAT_ID")
+    guardado = cargar_json(ARCH_CHAT, {}).get("chat_id")
+    if guardado:
+        return str(guardado)
+    token = os.getenv("TELEGRAM_TOKEN")
+    if not token:
+        return None
+    try:
+        with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/getUpdates", timeout=20) as r:
+            upd = json.loads(r.read().decode()).get("result", [])
+    except Exception as e:
+        print(f"  ! No se pudo consultar Telegram: {e}")
+        return None
+    for u in reversed(upd):
+        msg = u.get("message") or u.get("edited_message") or {}
+        chat = msg.get("chat", {})
+        if chat.get("id"):
+            with open(ARCH_CHAT, "w", encoding="utf-8") as fh:
+                json.dump({"chat_id": chat["id"], "nombre": chat.get("first_name") or chat.get("title")}, fh)
+            print(f"  ✔ Chat de Telegram detectado y guardado ({chat.get('first_name') or chat['id']})")
+            _post(f"https://api.telegram.org/bot{token}/sendMessage",
+                  {"chat_id": chat["id"],
+                   "text": "✅ Monitor de precios conectado. Te avisaré aquí cuando un producto baje de tu objetivo."})
+            return str(chat["id"])
+    print("  ! Telegram: escríbele cualquier mensaje a tu bot y vuelve a ejecutar el workflow.")
+    return None
+
+
 def avisar(titulo, texto, enlace=None):
     enviados = []
-    tg_token, tg_chat = os.getenv("TELEGRAM_TOKEN"), os.getenv("TELEGRAM_CHAT_ID")
+    tg_token, tg_chat = os.getenv("TELEGRAM_TOKEN"), chat_telegram()
     if tg_token and tg_chat:
         try:
             msg = f"*{titulo}*\n{texto}" + (f"\n{enlace}" if enlace else "")
@@ -294,6 +329,8 @@ def main():
         print("Enviado por:", ", ".join(canales) or "ninguno")
         return
 
+    if os.getenv("TELEGRAM_TOKEN"):
+        chat_telegram()              # la primera vez detecta tu chat y te saluda
     productos = cargar_json(ARCH_PRODUCTOS, [])
     datos = cargar_json(ARCH_DATOS, {"productos": {}})
     previos = datos.get("productos", {})

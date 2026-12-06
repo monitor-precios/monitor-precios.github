@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-05T23:38-05:00",
+ "actualizado": "2026-12-05T23:44-05:00",
  "avisos": {
   "telegram": "ok"
  },
@@ -23,7 +23,7 @@
    "precio_normal": null,
    "precio_tarjeta": 489.9,
    "metodo": "next_data",
-   "revisado": "2026-12-05T23:38-05:00",
+   "revisado": "2026-12-05T23:44-05:00",
    "minimo": 489.9,
    "diagnostico": {
     "crudos": {
@@ -42,10 +42,10 @@
      "tarjeta": 639.9
     }
    ],
-   "ultimo_aviso": 639.9,
+   "ultimo_aviso": null,
    "errores_seguidos": 0,
    "url": "https://www.falabella.com.pe/falabella-pe/product/137935834/de-tijera-fibra-de-vidrio-3-09-m-9-peldanos/137935837",
-   "precio_objetivo": 639.9,
+   "precio_objetivo": 400.0,
    "nombre": "Escalera de Tijera de Fibra de Vidrio 9 Pasos 136Kg",
    "tienda": "falabella.com.pe",
    "imagen": "https://media.falabella.com/sodimacPE/9079696_001/public",
@@ -53,7 +53,7 @@
    "precio_normal": null,
    "precio_tarjeta": 639.9,
    "metodo": "next_data",
-   "revisado": "2026-12-05T23:38-05:00",
+   "revisado": "2026-12-05T23:44-05:00",
    "minimo": 639.9,
    "diagnostico": {
     "crudos": {

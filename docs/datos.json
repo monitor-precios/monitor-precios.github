@@ -1,0 +1,47 @@
+{
+ "actualizado": "2026-12-05T23:33-05:00",
+ "productos": {
+  "https://www.falabella.com.pe/falabella-pe/product/126706132/escalera-de-tijera-de-aluminio-9-pasos/126706133": {
+   "historial": [
+    {
+     "fecha": "2026-12-05",
+     "precio": 509.9
+    }
+   ],
+   "ultimo_aviso": null,
+   "errores_seguidos": 0,
+   "url": "https://www.falabella.com.pe/falabella-pe/product/126706132/escalera-de-tijera-de-aluminio-9-pasos/126706133",
+   "precio_objetivo": 379.0,
+   "nombre": "Escalera tijera aluminio 9 pasos (Ubermann)",
+   "tienda": "falabella.com.pe",
+   "imagen": "https://media.falabella.com/sodimacPE/9004688_1/public",
+   "precio_actual": 509.9,
+   "precio_normal": null,
+   "precio_tarjeta": 489.9,
+   "metodo": "next_data",
+   "revisado": "2026-12-05T23:32-05:00",
+   "minimo": 509.9
+  },
+  "https://www.falabella.com.pe/falabella-pe/product/137935834/de-tijera-fibra-de-vidrio-3-09-m-9-peldanos/137935837": {
+   "historial": [
+    {
+     "fecha": "2026-12-05",
+     "precio": 659.9
+    }
+   ],
+   "ultimo_aviso": null,
+   "errores_seguidos": 0,
+   "url": "https://www.falabella.com.pe/falabella-pe/product/137935834/de-tijera-fibra-de-vidrio-3-09-m-9-peldanos/137935837",
+   "precio_objetivo": 639.9,
+   "nombre": "Escalera de Tijera de Fibra de Vidrio 9 Pasos 136Kg",
+   "tienda": "falabella.com.pe",
+   "imagen": "https://media.falabella.com/sodimacPE/9079696_001/public",
+   "precio_actual": 659.9,
+   "precio_normal": null,
+   "precio_tarjeta": 639.9,
+   "metodo": "next_data",
+   "revisado": "2026-12-05T23:33-05:00",
+   "minimo": 659.9
+  }
+ }
+}

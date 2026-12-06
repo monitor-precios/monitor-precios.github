@@ -1,5 +1,8 @@
 {
- "actualizado": "2026-12-05T23:33-05:00",
+ "actualizado": "2026-12-05T23:34-05:00",
+ "avisos": {
+  "telegram": "ok (chat detectado ahora)"
+ },
  "productos": {
   "https://www.falabella.com.pe/falabella-pe/product/126706132/escalera-de-tijera-de-aluminio-9-pasos/126706133": {
    "historial": [
@@ -19,8 +22,16 @@
    "precio_normal": null,
    "precio_tarjeta": 489.9,
    "metodo": "next_data",
-   "revisado": "2026-12-05T23:32-05:00",
-   "minimo": 509.9
+   "revisado": "2026-12-05T23:34-05:00",
+   "minimo": 509.9,
+   "diagnostico": {
+    "crudos": {
+     "cmrprice": 489.9,
+     "internetprice": 509.9
+    },
+    "coincide_sku": true,
+    "candidatos": 2
+   }
   },
   "https://www.falabella.com.pe/falabella-pe/product/137935834/de-tijera-fibra-de-vidrio-3-09-m-9-peldanos/137935837": {
    "historial": [
@@ -40,8 +51,16 @@
    "precio_normal": null,
    "precio_tarjeta": 639.9,
    "metodo": "next_data",
-   "revisado": "2026-12-05T23:33-05:00",
-   "minimo": 659.9
+   "revisado": "2026-12-05T23:34-05:00",
+   "minimo": 659.9,
+   "diagnostico": {
+    "crudos": {
+     "cmrprice": 639.9,
+     "internetprice": 659.9
+    },
+    "coincide_sku": true,
+    "candidatos": 2
+   }
   }
  }
 }

@@ -118,7 +118,8 @@ def extraer_next_data(pagina, url):
         if nombre is None and isinstance(d.get("name"), str) and ("variants" in d or "brandName" in d):
             nombre = d["name"]
         if isinstance(d.get("prices"), list) and d["prices"]:
-            prioridad = 0 if (sku and str(d.get("id")) == sku) else 1
+            ids = {str(d.get(k)) for k in ("id", "skuId", "offeringId", "productId")}
+            prioridad = 0 if (sku and sku in ids) else 1
             candidatos.append((prioridad, d))
             if imagen is None:
                 medias = d.get("medias") or []
@@ -144,7 +145,8 @@ def extraer_next_data(pagina, url):
     if normal and actual and normal <= actual:
         normal = None
     return {"precio": actual, "precio_normal": normal, "precio_tarjeta": cmr,
-            "nombre": nombre, "imagen": imagen}
+            "nombre": nombre, "imagen": imagen, "crudos": precios,
+            "coincide_sku": candidatos[0][0] == 0, "candidatos": len(candidatos)}
 
 
 def extraer_vtex(pagina, url):
@@ -239,23 +241,27 @@ def _post(url, datos=None, cabeceras=None):
 
 
 ARCH_CHAT = os.path.join(BASE, "telegram_chat.json")
+ESTADO = {"telegram": "sin TELEGRAM_TOKEN (falta el Secret)"}
 
 
 def chat_telegram():
     """Devuelve el chat de Telegram: Secret TELEGRAM_CHAT_ID, el guardado, o lo detecta
     automáticamente con el último mensaje que le escribiste al bot (y lo guarda)."""
-    if os.getenv("TELEGRAM_CHAT_ID"):
-        return os.getenv("TELEGRAM_CHAT_ID")
-    guardado = cargar_json(ARCH_CHAT, {}).get("chat_id")
-    if guardado:
-        return str(guardado)
     token = os.getenv("TELEGRAM_TOKEN")
     if not token:
         return None
+    if os.getenv("TELEGRAM_CHAT_ID"):
+        ESTADO["telegram"] = "ok (chat desde Secret)"
+        return os.getenv("TELEGRAM_CHAT_ID")
+    guardado = cargar_json(ARCH_CHAT, {}).get("chat_id")
+    if guardado:
+        ESTADO["telegram"] = "ok"
+        return str(guardado)
     try:
         with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/getUpdates", timeout=20) as r:
             upd = json.loads(r.read().decode()).get("result", [])
     except Exception as e:
+        ESTADO["telegram"] = f"error al consultar Telegram: {e}"
         print(f"  ! No se pudo consultar Telegram: {e}")
         return None
     for u in reversed(upd):
@@ -264,11 +270,16 @@ def chat_telegram():
         if chat.get("id"):
             with open(ARCH_CHAT, "w", encoding="utf-8") as fh:
                 json.dump({"chat_id": chat["id"], "nombre": chat.get("first_name") or chat.get("title")}, fh)
+            ESTADO["telegram"] = "ok (chat detectado ahora)"
             print(f"  ✔ Chat de Telegram detectado y guardado ({chat.get('first_name') or chat['id']})")
-            _post(f"https://api.telegram.org/bot{token}/sendMessage",
+            try:
+                _post(f"https://api.telegram.org/bot{token}/sendMessage",
                   {"chat_id": chat["id"],
                    "text": "✅ Monitor de precios conectado. Te avisaré aquí cuando un producto baje de tu objetivo."})
+            except Exception as e:
+                ESTADO["telegram"] = f"chat detectado pero falló el envío: {e}"
             return str(chat["id"])
+    ESTADO["telegram"] = f"token válido pero sin mensajes recientes ({len(upd)} updates): escribe al bot"
     print("  ! Telegram: escríbele cualquier mensaje a tu bot y vuelve a ejecutar el workflow.")
     return None
 
@@ -373,7 +384,8 @@ def main():
         precio = round(r["precio"], 2)
         reg.update({"precio_actual": precio, "precio_normal": r.get("precio_normal"),
                     "precio_tarjeta": r.get("precio_tarjeta"), "metodo": r["metodo"],
-                    "revisado": ahora().isoformat(timespec="minutes")})
+                    "revisado": ahora().isoformat(timespec="minutes"),
+                    "diagnostico": {k: r[k] for k in ("crudos", "coincide_sku", "candidatos") if k in r}})
 
         hist = reg["historial"]
         punto = {"fecha": hoy, "precio": precio}
@@ -401,7 +413,7 @@ def main():
 
         nuevos[url] = reg
 
-    datos = {"actualizado": ahora().isoformat(timespec="minutes"), "productos": nuevos}
+    datos = {"actualizado": ahora().isoformat(timespec="minutes"), "avisos": ESTADO, "productos": nuevos}
     os.makedirs(os.path.dirname(ARCH_DATOS), exist_ok=True)
     with open(ARCH_DATOS, "w", encoding="utf-8") as fh:
         json.dump(datos, fh, ensure_ascii=False, indent=1)

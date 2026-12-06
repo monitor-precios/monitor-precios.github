@@ -4,6 +4,9 @@ on:
   schedule:
     - cron: "17 13 * * *"   # todos los días 8:17 a.m. hora Lima/Bogotá (13:17 UTC)
   workflow_dispatch:         # botón "Run workflow" para correrlo cuando quieras
+  push:                      # también corre al cambiar el script o la lista a mano
+    branches: [main]
+    paths: [monitor.py, productos.json]
 
 permissions:
   contents: write

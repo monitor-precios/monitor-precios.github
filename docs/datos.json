@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-06T09:16-05:00",
+ "actualizado": "2026-12-07T09:37-05:00",
  "avisos": {
   "telegram": "ok"
  },
@@ -15,6 +15,11 @@
      "fecha": "2026-12-06",
      "precio": 509.9,
      "tarjeta": 489.9
+    },
+    {
+     "fecha": "2026-12-07",
+     "precio": 509.9,
+     "tarjeta": 489.9
     }
    ],
    "ultimo_aviso": null,
@@ -28,7 +33,7 @@
    "precio_normal": null,
    "precio_tarjeta": 489.9,
    "metodo": "next_data",
-   "revisado": "2026-12-06T09:16-05:00",
+   "revisado": "2026-12-07T09:37-05:00",
    "minimo": 489.9,
    "diagnostico": {
     "crudos": {
@@ -50,6 +55,10 @@
      "fecha": "2026-12-06",
      "precio": 659.9,
      "tarjeta": 639.9
+    },
+    {
+     "fecha": "2026-12-07",
+     "precio": 499.9
     }
    ],
    "ultimo_aviso": null,
@@ -59,16 +68,16 @@
    "nombre": "Escalera de Tijera de Fibra de Vidrio 9 Pasos 136Kg",
    "tienda": "falabella.com.pe",
    "imagen": "https://media.falabella.com/sodimacPE/9079696_001/public",
-   "precio_actual": 659.9,
-   "precio_normal": null,
-   "precio_tarjeta": 639.9,
+   "precio_actual": 499.9,
+   "precio_normal": 659.9,
+   "precio_tarjeta": null,
    "metodo": "next_data",
-   "revisado": "2026-12-06T09:16-05:00",
-   "minimo": 639.9,
+   "revisado": "2026-12-07T09:37-05:00",
+   "minimo": 499.9,
    "diagnostico": {
     "crudos": {
-     "cmrprice": 639.9,
-     "internetprice": 659.9
+     "internetprice": 499.9,
+     "normalprice": 659.9
     },
     "coincide_sku": true,
     "candidatos": 2
@@ -83,6 +92,10 @@
     {
      "fecha": "2026-12-06",
      "precio": 23.9
+    },
+    {
+     "fecha": "2026-12-07",
+     "precio": 23.9
     }
    ],
    "ultimo_aviso": null,
@@ -96,7 +109,7 @@
    "precio_normal": 24.9,
    "precio_tarjeta": null,
    "metodo": "next_data",
-   "revisado": "2026-12-06T09:16-05:00",
+   "revisado": "2026-12-07T09:37-05:00",
    "diagnostico": {
     "crudos": {
      "internetprice": 23.9,

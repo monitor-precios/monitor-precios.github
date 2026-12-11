@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-10T10:09-05:00",
+ "actualizado": "2026-12-11T10:00-05:00",
  "avisos": {
   "telegram": "ok"
  },
@@ -30,10 +30,15 @@
      "fecha": "2026-12-09",
      "precio": 509.9,
      "tarjeta": 489.9
+    },
+    {
+     "fecha": "2026-12-11",
+     "precio": 509.9,
+     "tarjeta": 489.9
     }
    ],
    "ultimo_aviso": null,
-   "errores_seguidos": 1,
+   "errores_seguidos": 0,
    "url": "https://www.falabella.com.pe/falabella-pe/product/126706132/escalera-de-tijera-de-aluminio-9-pasos/126706133",
    "precio_objetivo": 379.0,
    "nombre": "Escalera tijera aluminio 9 pasos (Ubermann)",
@@ -43,7 +48,7 @@
    "precio_normal": null,
    "precio_tarjeta": 489.9,
    "metodo": "next_data",
-   "revisado": "2026-12-09T10:07-05:00",
+   "revisado": "2026-12-11T10:00-05:00",
    "minimo": 489.9,
    "diagnostico": {
     "crudos": {
@@ -52,8 +57,7 @@
     },
     "coincide_sku": true,
     "candidatos": 2
-   },
-   "error": "No se encontró el precio en la página (¿agotado o cambió la web?)"
+   }
   },
   "https://www.falabella.com.pe/falabella-pe/product/137935834/de-tijera-fibra-de-vidrio-3-09-m-9-peldanos/137935837": {
    "historial": [
@@ -82,6 +86,10 @@
     {
      "fecha": "2026-12-10",
      "precio": 499.9
+    },
+    {
+     "fecha": "2026-12-11",
+     "precio": 499.9
     }
    ],
    "ultimo_aviso": null,
@@ -95,7 +103,7 @@
    "precio_normal": 659.9,
    "precio_tarjeta": null,
    "metodo": "next_data",
-   "revisado": "2026-12-10T10:09-05:00",
+   "revisado": "2026-12-11T10:00-05:00",
    "minimo": 499.9,
    "diagnostico": {
     "crudos": {
@@ -131,6 +139,10 @@
     {
      "fecha": "2026-12-10",
      "precio": 23.9
+    },
+    {
+     "fecha": "2026-12-11",
+     "precio": 23.9
     }
    ],
    "ultimo_aviso": null,
@@ -144,7 +156,7 @@
    "precio_normal": 24.9,
    "precio_tarjeta": null,
    "metodo": "next_data",
-   "revisado": "2026-12-10T10:09-05:00",
+   "revisado": "2026-12-11T10:00-05:00",
    "diagnostico": {
     "crudos": {
      "internetprice": 23.9,

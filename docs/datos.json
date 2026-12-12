@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-11T10:00-05:00",
+ "actualizado": "2026-12-12T09:40-05:00",
  "avisos": {
   "telegram": "ok"
  },
@@ -35,6 +35,11 @@
      "fecha": "2026-12-11",
      "precio": 509.9,
      "tarjeta": 489.9
+    },
+    {
+     "fecha": "2026-12-12",
+     "precio": 509.9,
+     "tarjeta": 489.9
     }
    ],
    "ultimo_aviso": null,
@@ -48,7 +53,7 @@
    "precio_normal": null,
    "precio_tarjeta": 489.9,
    "metodo": "next_data",
-   "revisado": "2026-12-11T10:00-05:00",
+   "revisado": "2026-12-12T09:40-05:00",
    "minimo": 489.9,
    "diagnostico": {
     "crudos": {
@@ -90,6 +95,10 @@
     {
      "fecha": "2026-12-11",
      "precio": 499.9
+    },
+    {
+     "fecha": "2026-12-12",
+     "precio": 499.9
     }
    ],
    "ultimo_aviso": null,
@@ -103,7 +112,7 @@
    "precio_normal": 659.9,
    "precio_tarjeta": null,
    "metodo": "next_data",
-   "revisado": "2026-12-11T10:00-05:00",
+   "revisado": "2026-12-12T09:40-05:00",
    "minimo": 499.9,
    "diagnostico": {
     "crudos": {
@@ -143,6 +152,10 @@
     {
      "fecha": "2026-12-11",
      "precio": 23.9
+    },
+    {
+     "fecha": "2026-12-12",
+     "precio": 21.9
     }
    ],
    "ultimo_aviso": null,
@@ -152,20 +165,20 @@
    "nombre": "Arroz costeño",
    "tienda": "tottus.com.pe",
    "imagen": "https://media.falabella.com/tottusPE/10472604_1/public",
-   "precio_actual": 23.9,
+   "precio_actual": 21.9,
    "precio_normal": 24.9,
    "precio_tarjeta": null,
    "metodo": "next_data",
-   "revisado": "2026-12-11T10:00-05:00",
+   "revisado": "2026-12-12T09:40-05:00",
    "diagnostico": {
     "crudos": {
-     "internetprice": 23.9,
+     "internetprice": 21.9,
      "normalprice": 24.9
     },
     "coincide_sku": true,
     "candidatos": 1
    },
-   "minimo": 23.9
+   "minimo": 21.9
   }
  }
 }

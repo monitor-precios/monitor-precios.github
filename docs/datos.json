@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-17T09:11-05:00",
+ "actualizado": "2026-12-18T09:06-05:00",
  "avisos": {
   "telegram": "ok"
  },
@@ -65,6 +65,11 @@
      "fecha": "2026-12-17",
      "precio": 509.9,
      "tarjeta": 489.9
+    },
+    {
+     "fecha": "2026-12-18",
+     "precio": 509.9,
+     "tarjeta": 489.9
     }
    ],
    "ultimo_aviso": null,
@@ -78,7 +83,7 @@
    "precio_normal": null,
    "precio_tarjeta": 489.9,
    "metodo": "next_data",
-   "revisado": "2026-12-17T09:11-05:00",
+   "revisado": "2026-12-18T09:05-05:00",
    "minimo": 489.9,
    "diagnostico": {
     "crudos": {
@@ -148,6 +153,11 @@
      "fecha": "2026-12-17",
      "precio": 659.9,
      "tarjeta": 639.9
+    },
+    {
+     "fecha": "2026-12-18",
+     "precio": 659.9,
+     "tarjeta": 639.9
     }
    ],
    "ultimo_aviso": null,
@@ -161,7 +171,7 @@
    "precio_normal": null,
    "precio_tarjeta": 639.9,
    "metodo": "next_data",
-   "revisado": "2026-12-17T09:11-05:00",
+   "revisado": "2026-12-18T09:05-05:00",
    "minimo": 499.9,
    "diagnostico": {
     "crudos": {
@@ -225,6 +235,10 @@
     {
      "fecha": "2026-12-17",
      "precio": 23.2
+    },
+    {
+     "fecha": "2026-12-18",
+     "precio": 23.2
     }
    ],
    "ultimo_aviso": null,
@@ -238,7 +252,7 @@
    "precio_normal": 24.9,
    "precio_tarjeta": null,
    "metodo": "next_data",
-   "revisado": "2026-12-17T09:11-05:00",
+   "revisado": "2026-12-18T09:06-05:00",
    "diagnostico": {
     "crudos": {
      "internetprice": 23.2,
